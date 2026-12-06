@@ -13,13 +13,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Proyek ini dikompilasi dengan Java 21 (error "invalid source release: 21" di JDK 17)
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
-      # Android SDK sudah terpasang di runner GitHub; langkah setup-android dibuang
-      # karena gagal ("Failed to find package 'tools'").
+      # Android SDK sudah terpasang di runner GitHub
       - name: Install SDK + NDK
         run: |
           SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
