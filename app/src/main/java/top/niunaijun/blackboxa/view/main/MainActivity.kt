@@ -14,6 +14,7 @@ import androidx.viewpager2.widget.ViewPager2
 import com.afollestad.materialdialogs.MaterialDialog
 import com.afollestad.materialdialogs.input.input
 import top.niunaijun.blackbox.BlackBoxCore
+import top.niunaijun.blackbox.core.GmsCore
 import top.niunaijun.blackboxa.R
 import top.niunaijun.blackboxa.app.App
 import top.niunaijun.blackboxa.app.AppManager
@@ -69,6 +70,10 @@ class MainActivity : LoadingActivity() {
             
             checkVpnPermission()
 
+            // Pasang Google Play Services (GMS) dari HP ke dalam kotak virtual,
+            // supaya aplikasi di dalamnya bisa memakai login Google.
+            installGmsIfNeeded()
+
             try {
                 BlackBoxCore.get().onAfterMainActivityOnCreate(this)
             } catch (e: Exception) {
@@ -79,6 +84,33 @@ class MainActivity : LoadingActivity() {
             
             showErrorDialog("Failed to initialize app: ${e.message}")
         }
+    }
+
+    private fun installGmsIfNeeded() {
+        Thread {
+            try {
+                val userId = 0
+                if (!GmsCore.isSupportGms()) {
+                    Log.w(TAG, "Google Play Services tidak ada di HP host")
+                    return@Thread
+                }
+                if (BlackBoxCore.get().isInstalled(GmsCore.GMS_PKG, userId)) {
+                    return@Thread
+                }
+                val result = BlackBoxCore.get().installGms(userId)
+                runOnUiThread {
+                    android.widget.Toast.makeText(
+                                    this,
+                                    if (result.success) "Google Play Services dipasang ke BlackBox"
+                                    else "Gagal memasang Google Play Services ke BlackBox",
+                                    android.widget.Toast.LENGTH_LONG
+                            )
+                            .show()
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error installing GMS: ${e.message}")
+            }
+        }.start()
     }
 
     private fun checkStoragePermission() {
