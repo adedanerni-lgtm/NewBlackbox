@@ -86,29 +86,39 @@ class MainActivity : LoadingActivity() {
         }
     }
 
+    // Menampilkan pesan diagnostik di layar supaya kelihatan di mana prosesnya berhenti.
+    private fun gmsToast(text: String) {
+        runOnUiThread {
+            android.widget.Toast.makeText(this, "GMS: $text", android.widget.Toast.LENGTH_LONG)
+                    .show()
+        }
+    }
+
     private fun installGmsIfNeeded() {
         Thread {
             try {
+                // Beri waktu agar dialog izin awal selesai dan mesin siap
+                Thread.sleep(3000)
                 val userId = 0
                 if (!GmsCore.isSupportGms()) {
                     Log.w(TAG, "Google Play Services tidak ada di HP host")
+                    gmsToast("tidak terdeteksi di HP (isSupportGms=false)")
                     return@Thread
                 }
                 if (BlackBoxCore.get().isInstalled(GmsCore.GMS_PKG, userId)) {
+                    gmsToast("sudah ada di BlackBox")
                     return@Thread
                 }
+                gmsToast("mulai memasang ke BlackBox...")
                 val result = BlackBoxCore.get().installGms(userId)
-                runOnUiThread {
-                    android.widget.Toast.makeText(
-                                    this,
-                                    if (result.success) "Google Play Services dipasang ke BlackBox"
-                                    else "Gagal memasang Google Play Services ke BlackBox",
-                                    android.widget.Toast.LENGTH_LONG
-                            )
-                            .show()
-                }
-            } catch (e: Exception) {
+                gmsToast(
+                        if (result.success) "berhasil dipasang"
+                        else "GAGAL dipasang: ${result}"
+                )
+                Log.d(TAG, "installGms result: success=${result.success} $result")
+            } catch (e: Throwable) {
                 Log.e(TAG, "Error installing GMS: ${e.message}")
+                gmsToast("error: ${e.javaClass.simpleName} ${e.message}")
             }
         }.start()
     }
