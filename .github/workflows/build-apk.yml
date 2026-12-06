@@ -18,10 +18,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Install NDK
-        run: sdkmanager "ndk;29.0.13846066" "platforms;android-34" "build-tools;34.0.0" "cmake;3.22.1"
+      # Android SDK sudah terpasang di runner GitHub; langkah setup-android dibuang
+      # karena gagal ("Failed to find package 'tools'").
+      - name: Install SDK + NDK
+        run: |
+          SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          echo "Pakai: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "ndk;29.0.13846066" "platforms;android-34" "build-tools;34.0.0" "cmake;3.22.1"
 
       - name: Build debug APK
         run: |
