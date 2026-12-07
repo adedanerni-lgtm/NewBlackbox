@@ -14,6 +14,11 @@
         app:showAsAction="never" />
 
     <item
+            android:id="@+id/export_log"
+            android:title="Ekspor log"
+            app:showAsAction="never" />
+
+    <item
             android:id="@+id/main_git"
             android:title="@string/open_source_path"
             app:showAsAction="never" />
