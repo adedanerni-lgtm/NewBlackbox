@@ -70,8 +70,8 @@ class MainActivity : LoadingActivity() {
             
             checkVpnPermission()
 
-            // Pasang Google Play Services (GMS) dari HP ke dalam kotak virtual,
-            // supaya aplikasi di dalamnya bisa memakai login Google.
+            // Pasang microG (jika ada di assets) atau Google Play Services dari HP
+            // ke dalam kotak virtual, supaya aplikasi di dalamnya bisa memakai login Google.
             installGmsIfNeeded()
 
             try {
@@ -137,12 +137,77 @@ class MainActivity : LoadingActivity() {
         }.start()
     }
 
+    // Cek apakah file ada di folder assets aplikasi.
+    private fun assetExists(path: String): Boolean {
+        return try {
+            assets.open(path).close()
+            true
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    // Salin file dari assets ke folder cache supaya bisa dipasang sebagai APK.
+    private fun copyAssetToCache(path: String): java.io.File {
+        val target = java.io.File(cacheDir, "microg_" + path.replace('/', '_'))
+        assets.open(path).use { input ->
+            target.outputStream().use { output -> input.copyTo(output) }
+        }
+        return target
+    }
+
+    // Memasang microG (GmsCore + Companion) dari assets ke dalam kotak BlackBox.
+    // Mengembalikan true jika microG ada di assets dan sudah/berhasil dipasang.
+    private fun installMicroGIfAvailable(userId: Int): Boolean {
+        val microgApks = listOf("microg/gms.apk", "microg/vending.apk")
+        if (!microgApks.all { assetExists(it) }) {
+            gmsToast("microG tidak ada di aplikasi, pakai GMS HP")
+            return false
+        }
+
+        val prefs = getSharedPreferences("gms_setup", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("microg_installed", false) &&
+                        BlackBoxCore.get().isInstalled(GmsCore.GMS_PKG, userId)
+        ) {
+            gmsToast("microG sudah ada di BlackBox")
+            return true
+        }
+
+        // Hapus GMS lama (salinan dari HP) supaya tidak bentrok dengan microG
+        if (BlackBoxCore.get().isInstalled(GmsCore.GMS_PKG, userId)) {
+            gmsToast("menghapus GMS lama...")
+            BlackBoxCore.get().uninstallGms(userId)
+        }
+
+        for (name in microgApks) {
+            gmsToast("memasang microG: $name ...")
+            val file = copyAssetToCache(name)
+            val result = BlackBoxCore.get().installPackageAsUser(file, userId)
+            file.delete()
+            Log.d(TAG, "install microG $name: success=${result.success} $result")
+            if (!result.success) {
+                gmsToast("microG GAGAL dipasang ($name): ${result}")
+                return true
+            }
+        }
+
+        prefs.edit().putBoolean("microg_installed", true).apply()
+        gmsToast("microG berhasil dipasang")
+        return true
+    }
+
     private fun installGmsIfNeeded() {
         Thread {
             try {
                 // Beri waktu agar dialog izin awal selesai dan mesin siap
                 Thread.sleep(3000)
                 val userId = 0
+
+                // Utamakan microG (jika disertakan di assets)
+                if (installMicroGIfAvailable(userId)) {
+                    return@Thread
+                }
+
                 if (!GmsCore.isSupportGms()) {
                     Log.w(TAG, "Google Play Services tidak ada di HP host")
                     gmsToast("tidak terdeteksi di HP (isSupportGms=false)")
