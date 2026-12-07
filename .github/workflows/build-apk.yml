@@ -10,6 +10,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # izin untuk membuat Release (dipakai tombol "Cek pembaruan" di aplikasi)
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -18,6 +21,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
+      # Pakai kunci tanda tangan debug yang TETAP (bukan acak tiap build),
+      # supaya APK baru bisa memperbarui APK lama tanpa uninstall.
+      - name: Pasang kunci tanda tangan tetap
+        run: |
+          set -e
+          mkdir -p ~/.android
+          base64 -d signing/debug.keystore.b64 > ~/.android/debug.keystore
+
+      # Nomor build disimpan di assets, dipakai aplikasi untuk membandingkan versi
+      - name: Tulis nomor build
+        run: |
+          mkdir -p app/src/main/assets
+          echo "${{ github.run_number }}" > app/src/main/assets/build_number.txt
 
       # Unduh microG (GmsCore + Companion/Play Store) dari rilis resmi microG,
       # lalu taruh di assets supaya dipasang ke dalam kotak BlackBox saat aplikasi pertama dibuka.
@@ -56,3 +73,19 @@ jobs:
           name: app-cloner-debug-apk
           path: '**/build/outputs/apk/**/*.apk'
           if-no-files-found: warn
+
+      # Terbitkan APK universal sebagai Release "latest" (tombol "Cek pembaruan" mengunduh dari sini)
+      - name: Terbitkan Release latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          APK=$(find app/build/outputs/apk -name '*universal*.apk' | head -1)
+          if [ -z "$APK" ]; then APK=$(find app/build/outputs/apk -name '*.apk' | head -1); fi
+          echo "APK dipakai: $APK"
+          cp "$APK" BlackBox-latest.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest BlackBox-latest.apk \
+            --title "Build ${{ github.run_number }}" \
+            --notes "build=${{ github.run_number }}" \
+            --target "${{ github.sha }}"
