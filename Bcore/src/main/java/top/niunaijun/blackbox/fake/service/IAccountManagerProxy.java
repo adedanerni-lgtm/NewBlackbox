@@ -320,8 +320,8 @@ public class IAccountManagerProxy extends BinderInvocationStub {
 
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            BAccountManager.get().accountAuthenticated((Account) args[0]);
-            return 0;
+            // Perbaikan: method asli mengembalikan boolean, bukan Integer(0).
+            return BAccountManager.get().accountAuthenticated((Account) args[0]);
         }
     }
 
