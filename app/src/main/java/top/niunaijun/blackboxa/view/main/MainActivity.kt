@@ -94,6 +94,49 @@ class MainActivity : LoadingActivity() {
         }
     }
 
+    private fun longToast(text: String) {
+        runOnUiThread {
+            android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // Menyimpan log HP (logcat) ke file agar bisa dikirim untuk diagnosis.
+    // Lokasi utama: folder Download. Cadangan: folder file milik aplikasi.
+    private fun exportLog() {
+        Thread {
+            try {
+                val process =
+                        Runtime.getRuntime()
+                                .exec(arrayOf("logcat", "-d", "-v", "threadtime", "-t", "30000"))
+                val text = process.inputStream.bufferedReader().use { it.readText() }
+
+                var file: java.io.File? = null
+                try {
+                    val dir =
+                            android.os.Environment.getExternalStoragePublicDirectory(
+                                    android.os.Environment.DIRECTORY_DOWNLOADS
+                            )
+                    if (!dir.exists()) dir.mkdirs()
+                    val target = java.io.File(dir, "BlackBox_log.txt")
+                    target.writeText(text)
+                    file = target
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Gagal tulis ke Download: ${e.message}")
+                }
+                if (file == null) {
+                    val dir = getExternalFilesDir(null) ?: filesDir
+                    val target = java.io.File(dir, "BlackBox_log.txt")
+                    target.writeText(text)
+                    file = target
+                }
+                longToast("Log disimpan: ${file.absolutePath}")
+            } catch (e: Throwable) {
+                Log.e(TAG, "Error ekspor log: ${e.message}")
+                longToast("Gagal ekspor log: ${e.javaClass.simpleName} ${e.message}")
+            }
+        }.start()
+    }
+
     private fun installGmsIfNeeded() {
         Thread {
             try {
@@ -458,6 +501,9 @@ class MainActivity : LoadingActivity() {
                 R.id.main_tg -> {
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/newblackboxa"))
                     startActivity(intent)
+                }
+                R.id.export_log -> {
+                    exportLog()
                 }
                 R.id.fake_location -> {
                     
