@@ -19,6 +19,24 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # Unduh microG (GmsCore + Companion/Play Store) dari rilis resmi microG,
+      # lalu taruh di assets supaya dipasang ke dalam kotak BlackBox saat aplikasi pertama dibuka.
+      - name: Unduh microG
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p app/src/main/assets/microg
+          cd app/src/main/assets/microg
+          gh release download --repo microg/GmsCore \
+            --pattern 'com.google.android.gms-*.apk' \
+            --pattern 'com.android.vending-*.apk'
+          # buang varian khusus (Huawei / test) yang tidak dipakai
+          rm -f ./*-hw.apk ./*-lh.apk ./*-user.apk
+          mv com.google.android.gms-*.apk gms.apk
+          mv com.android.vending-*.apk vending.apk
+          ls -la
+
       # Android SDK sudah terpasang di runner GitHub
       - name: Install SDK + NDK
         run: |
