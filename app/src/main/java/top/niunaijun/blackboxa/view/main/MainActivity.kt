@@ -20,6 +20,7 @@ import top.niunaijun.blackboxa.app.App
 import top.niunaijun.blackboxa.app.AppManager
 import top.niunaijun.blackboxa.databinding.ActivityMainBinding
 import top.niunaijun.blackboxa.util.Resolution
+import top.niunaijun.blackboxa.util.UpdateManager
 import top.niunaijun.blackboxa.util.inflate
 import top.niunaijun.blackboxa.view.apps.AppsFragment
 import top.niunaijun.blackboxa.view.base.LoadingActivity
@@ -569,6 +570,9 @@ class MainActivity : LoadingActivity() {
                 }
                 R.id.export_log -> {
                     exportLog()
+                }
+                R.id.update_app -> {
+                    UpdateManager.checkForUpdate(this)
                 }
                 R.id.fake_location -> {
                     

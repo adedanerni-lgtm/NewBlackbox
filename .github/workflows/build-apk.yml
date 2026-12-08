@@ -7,12 +7,13 @@ on:
     paths-ignore:
       - '**.md'
 
+# Perlu izin tulis supaya bisa menerbitkan APK ke Releases (dipakai tombol Perbarui di aplikasi)
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    # izin untuk membuat Release (dipakai tombol "Cek pembaruan" di aplikasi)
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -21,20 +22,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-
-      # Pakai kunci tanda tangan debug yang TETAP (bukan acak tiap build),
-      # supaya APK baru bisa memperbarui APK lama tanpa uninstall.
-      - name: Pasang kunci tanda tangan tetap
-        run: |
-          set -e
-          mkdir -p ~/.android
-          base64 -d signing/debug.keystore.b64 > ~/.android/debug.keystore
-
-      # Nomor build disimpan di assets, dipakai aplikasi untuk membandingkan versi
-      - name: Tulis nomor build
-        run: |
-          mkdir -p app/src/main/assets
-          echo "${{ github.run_number }}" > app/src/main/assets/build_number.txt
 
       # Unduh microG (GmsCore + Companion/Play Store) dari rilis resmi microG,
       # lalu taruh di assets supaya dipasang ke dalam kotak BlackBox saat aplikasi pertama dibuka.
@@ -53,6 +40,10 @@ jobs:
           mv com.google.android.gms-*.apk gms.apk
           mv com.android.vending-*.apk vending.apk
           ls -la
+
+      # Kunci tanda tangan tetap, supaya hasil build bisa menimpa aplikasi yang sudah terpasang
+      - name: Pasang kunci tanda tangan
+        run: base64 -d app/ci-debug.keystore.b64 > app/ci-debug.keystore
 
       # Android SDK sudah terpasang di runner GitHub
       - name: Install SDK + NDK
@@ -74,18 +65,21 @@ jobs:
           path: '**/build/outputs/apk/**/*.apk'
           if-no-files-found: warn
 
-      # Terbitkan APK universal sebagai Release "latest" (tombol "Cek pembaruan" mengunduh dari sini)
-      - name: Terbitkan Release latest
+      # Terbitkan APK universal ke Releases (tag "latest") untuk tombol Perbarui di aplikasi
+      - name: Terbitkan rilis latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          APK=$(find app/build/outputs/apk -name '*universal*.apk' | head -1)
-          if [ -z "$APK" ]; then APK=$(find app/build/outputs/apk -name '*.apk' | head -1); fi
-          echo "APK dipakai: $APK"
+          APK=$(find . -path '*/build/outputs/apk/*' -name '*universal*.apk' | head -1)
+          if [ -z "$APK" ]; then
+            APK=$(find . -path '*/build/outputs/apk/*' -name '*.apk' | head -1)
+          fi
+          echo "APK: $APK"
           cp "$APK" BlackBox-latest.apk
-          gh release delete latest --yes --cleanup-tag || true
+          gh release delete latest --cleanup-tag --yes || true
           gh release create latest BlackBox-latest.apk \
-            --title "Build ${{ github.run_number }}" \
-            --notes "build=${{ github.run_number }}" \
-            --target "${{ github.sha }}"
+            --title "Build terbaru" \
+            --notes "Build otomatis dari commit ${GITHUB_SHA::7}" \
+            --target "$GITHUB_SHA" \
+            --prerelease

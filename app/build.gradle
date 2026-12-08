@@ -28,6 +28,19 @@ android {
         }
     }
 
+    // Kunci tanda tangan tetap (dibuat oleh workflow dari app/ci-debug.keystore.b64)
+    // supaya setiap build bisa menimpa aplikasi yang sudah terpasang tanpa hapus dulu.
+    signingConfigs {
+        debug {
+            if (file('ci-debug.keystore').exists()) {
+                storeFile file('ci-debug.keystore')
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
+        }
+    }
+
     buildTypes {
         release {
             signingConfig signingConfigs.debug
